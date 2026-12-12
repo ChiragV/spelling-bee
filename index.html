@@ -184,6 +184,7 @@ bouquet</pre><p class="small mute">Make it in Excel or Google Sheets and save it
 <button id="addOnly">Add to saved words</button>
 <button id="clearBox">Clear box</button>
 <button id="wipe">Remove all words</button>
+<button id="defList">Load default list</button>
 </div>
 <details style="margin-top:18px">
 <summary style="font-weight:800;cursor:pointer">Backup and reset</summary>
@@ -375,6 +376,17 @@ function renderStats(){const W=S.words,seen=W.filter(x=>x.seen),tries=W.reduce((
     :'<tr><td colspan="6" class="mute">No words yet.</td></tr>'}
 
 route();
+
+/* default list: words.csv next to this page */
+let hadSaved=false;try{hadSaved=!!localStorage.getItem(KEY)}catch(e){}
+async function loadDefault(force){try{const r=await fetch('words.csv',{cache:'no-store'});if(!r.ok)throw 0;
+  const ws=parseList(firstCells(await r.text()).join('\n')).slice(0,LIMIT);if(!ws.length)throw 0;
+  const old=new Map(S.words.map(x=>[norm(x.w),x]));S.words=ws.map(w=>old.get(w)||mk(w));cur=null;
+  if(force)save();else{S.updated=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+  $('#list').value='';route();return ws.length}catch(e){return 0}}
+if(!hadSaved&&!S.words.length)loadDefault(false);
+$('#defList').onclick=async()=>{if(S.words.length&&!await ask('Load the default list?','This replaces the saved words with the list in words.csv. Words on both lists keep their stats.'))return;
+  const n=await loadDefault(true);toast(n?`Loaded ${n} words from the default list.`:'No words.csv found next to this page.')};
 
 /* ---------- capabilities (light up when available) ---------- */
 (async()=>{if(!window.claude||!claude.use)return;
