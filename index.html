@@ -151,6 +151,11 @@ dialog::backdrop{background:#0008}
 <div class="kpi"><b id="sMast">0</b><span>words mastered</span></div>
 </div>
 <div class="bars" id="levels"></div>
+<h3 style="margin-top:22px">Voice</h3>
+<label class="small" for="voiceSel" style="font-weight:700">Who reads the words</label>
+<select id="voiceSel" style="width:100%;min-height:44px;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:8px;margin:4px 0 12px"></select>
+<label class="small" for="rate" style="font-weight:700">Speed <span id="rateV"></span></label>
+<input type="range" id="rate" min="0.6" max="1.2" step="0.05" style="width:100%;accent-color:var(--honeyd);min-height:32px">
 <p class="mute small" style="margin:14px 0 0">Words climb a level each time they're spelled right and drop to the bottom when missed. Higher levels come up less often.</p>
 </aside>
 </div>
@@ -244,14 +249,38 @@ addEventListener('hashchange',route);
 $('#goWords').onclick=()=>{location.hash='words'};
 
 /* ---------- speech out ---------- */
-let tts=null;const synth=window.speechSynthesis;let voice=null;
-function pickVoice(){if(!synth)return;const vs=synth.getVoices().filter(v=>/^en/i.test(v.lang));voice=vs.find(v=>/en-US/i.test(v.lang)&&/natural|google|samantha|aria|jenny/i.test(v.name))||vs.find(v=>/en-US/i.test(v.lang))||vs[0]||null}
-if(synth){pickVoice();synth.onvoiceschanged=pickVoice}
-function speak(text,rate=0.9){const h=$('#hear');h.classList.add('speaking');const done=()=>h.classList.remove('speaking');
-  if(synth&&voice){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;u.rate=rate;u.onend=u.onerror=done;synth.speak(u);return}catch(e){}}
-  if(tts){tts.speak(text,{rate:Math.max(.7,rate),language:'en'}).catch(()=>{}).finally(done);return}
-  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=rate;u.onend=u.onerror=done;synth.speak(u);return}catch(e){}}
-  done();toast('This browser cannot speak. The word is: '+text)}
+let tts=null;const synth=window.speechSynthesis;const inClaude=!!window.claude;
+const VKEY='spellbee.voice';let VS={voice:'auto',rate:0.85};try{Object.assign(VS,JSON.parse(localStorage.getItem(VKEY)||'{}'))}catch(e){}
+const saveVS=()=>{try{localStorage.setItem(VKEY,JSON.stringify(VS))}catch(e){}};
+const enVoices=()=>synth?synth.getVoices().filter(v=>/^en/i.test(v.lang)):[];
+function score(v){let s=0;const n=v.name;if(/natural/i.test(n))s+=50;if(/google us english/i.test(n))s+=40;if(/online/i.test(n))s+=30;if(/premium|enhanced|neural/i.test(n))s+=25;if(/google/i.test(n))s+=15;
+  if(/samantha|ava|allison|aria|jenny|guy|zira|susan|karen/i.test(n))s+=10;if(/en[-_]US/i.test(v.lang))s+=15;else if(/en[-_]GB/i.test(v.lang))s+=8;if(/compact|espeak|novelty|whisper|bad news|bells|bubbles|cellos|zarvox|trinoids|albert|fred|junior|ralph|kathy|organ/i.test(n))s-=60;return s}
+const bestVoice=()=>enVoices().sort((a,b)=>score(b)-score(a))[0]||null;
+/* real recorded pronunciations from a free dictionary (not on claude.ai, where outside requests are blocked) */
+const DC=new Map();
+function dictEntry(w){if(inClaude)return Promise.resolve(null);if(!DC.has(w))DC.set(w,fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w)).then(r=>r.ok?r.json():null).catch(()=>null));return DC.get(w)}
+async function dictAudio(w){const j=await dictEntry(w);if(!Array.isArray(j))return null;const us=j.flatMap(e=>e.phonetics||[]).map(x=>x.audio).filter(Boolean).map(u=>u.startsWith('//')?'https:'+u:u);return us.find(u=>/-us\.mp3/i.test(u))||us[0]||null}
+let audioEl=null;
+function stopAll(){try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}if(audioEl){audioEl.pause();audioEl=null}}
+function sysSpeak(text,rate,v,done){if(!synth){done();toast('This browser cannot speak. The word is: '+text);return}
+  try{synth.cancel();const u=new SpeechSynthesisUtterance(text);v=v||bestVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;u.onend=u.onerror=done;synth.speak(u)}catch(e){done()}}
+function claudeSpeak(text,rate,done){tts.speak(text,{rate:Math.min(1.5,Math.max(.7,rate)),language:'en'}).catch(()=>sysSpeak(text,rate,null,done)).finally(done)}
+async function speak(text,rel=1,isWord=false){const h=$('#hear');h.classList.add('speaking');const done=()=>h.classList.remove('speaking');
+  stopAll();const rate=VS.rate*rel,m=VS.voice;
+  if(isWord&&!inClaude&&(m==='auto'||m==='rec')){const url=await dictAudio(text);
+    if(url){try{const a=new Audio(url);audioEl=a;a.playbackRate=Math.min(1.5,Math.max(.5,rel*VS.rate/0.85));a.onended=a.onerror=done;await a.play();return}catch(e){}}}
+  if(m.startsWith('sys:')){const v=enVoices().find(x=>x.name===m.slice(4));if(v)return sysSpeak(text,rate,v,done)}
+  if(tts&&(m==='auto'||m==='claude'||m==='rec'))return claudeSpeak(text,rate,done);
+  sysSpeak(text,rate,null,done)}
+function fillVoices(){const sel=$('#voiceSel');if(!sel)return;const o=[['auto','Clearest available (recommended)']];
+  if(!inClaude)o.push(['rec','Real recordings, from a dictionary']);if(tts)o.push(['claude','Claude voice']);
+  for(const v of enVoices().sort((a,b)=>score(b)-score(a)))o.push(['sys:'+v.name,v.name+' ('+v.lang+')']);
+  sel.innerHTML=o.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');sel.value=o.some(x=>x[0]===VS.voice)?VS.voice:'auto'}
+if(synth){synth.onvoiceschanged=fillVoices}
+$('#voiceSel').onchange=e=>{VS.voice=e.target.value;saveVS();speak(cur?cur.w:'necessary',1,true)};
+$('#rate').oninput=e=>{VS.rate=+e.target.value;$('#rateV').textContent=VS.rate.toFixed(2)+'×';saveVS()};
+$('#rate').onchange=()=>speak(cur?cur.w:'necessary',1,true);
+$('#rate').value=VS.rate;$('#rateV').textContent=(+VS.rate).toFixed(2)+'×';fillVoices();
 
 /* ---------- picking ---------- */
 let cur=null,prev=null,answered=false;const sess={right:0,total:0,streak:0};
@@ -262,9 +291,9 @@ function pick(){const pool=S.words.filter(x=>x!==prev||S.words.length===1);let s
 function showPractice(){const has=S.words.length>0;$('#noWords').hidden=has;$('#stage').hidden=!has;if(!has)return;if(!cur)nextWord(false);renderSide()}
 function nextWord(say=true){prev=cur;cur=pick();answered=false;$('#ans').value='';$('#ans').disabled=false;$('#fb').hidden=true;$('#clue').hidden=true;
   $('#next').hidden=true;$('#check').hidden=false;$('#skip').hidden=false;$('#roundInfo').textContent=cur.seen?LVL[Math.min(cur.box,MAXB)]:'A new word';
-  if(say)speak(cur.w);$('#ans').focus()}
-$('#hear').onclick=()=>{cur&&speak(cur.w);$('#ans').focus()};
-$('#slow').onclick=()=>{cur&&speak(cur.w,0.55);$('#ans').focus()};
+  dictEntry(cur.w);if(say)speak(cur.w,1,true);$('#ans').focus()}
+$('#hear').onclick=()=>{cur&&speak(cur.w,1,true);$('#ans').focus()};
+$('#slow').onclick=()=>{cur&&speak(cur.w,0.65,true);$('#ans').focus()};
 $('#skip').onclick=()=>nextWord();
 $('#next').onclick=()=>nextWord();
 
@@ -285,7 +314,7 @@ $('#f').onsubmit=e=>{e.preventDefault();if(answered){nextWord();return}
   fb.hidden=false;fb.className='fb '+(ok?'ok':'no');
   fb.innerHTML=ok?`Correct! <div class="spell">${esc(cur.w)}</div>${sess.streak>2?`<div>${sess.streak} in a row.</div>`:''}`
     :`Not quite. You wrote <b>${esc(typed)}</b>. It's spelled:<div class="spell">${diff(typed,norm(cur.w))}</div><div class="small">Highlighted letters are the ones to watch. This word will come back soon.</div>`;
-  if(!ok)speak(cur.w+'. '+[...cur.w].join(', '),0.8);
+  if(!ok)speak(cur.w+'. '+[...cur.w].join(', '),0.95);
   $('#ans').disabled=true;$('#check').hidden=true;$('#skip').hidden=true;$('#next').hidden=false;$('#next').focus();renderSide()};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&answered&&!$('#v-practice').hidden&&document.activeElement!==$('#next')&&!$('#dlg').open){e.preventDefault();nextWord()}});
 
@@ -297,10 +326,10 @@ function renderSide(){$('#sRight').textContent=sess.right;$('#sTotal').textConte
 /* ---------- clues via Claude ---------- */
 let sample=null;
 async function clue(kind){if(!cur)return;const box=$('#clue');const key=kind==='s'?'sent':'def';
-  const say=t=>{box.hidden=false;box.textContent=t;speak(t,0.9)};
+  const say=t=>{box.hidden=false;box.textContent=t;speak(t,1)};
   if(cur[key]){say(cur[key]);return}
   if(!sample){box.hidden=false;box.textContent='Looking it up…';
-    try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(cur.w));if(!r.ok)throw 0;const j=await r.json();
+    try{const j=await dictEntry(cur.w);if(!Array.isArray(j))throw 0;
       const ms=j.flatMap(e=>e.meanings||[]);const d=ms.flatMap(m=>(m.definitions||[]).map(x=>({p:m.partOfSpeech,d:x.definition,e:x.example})));
       const ex=d.find(x=>x.e);const re=new RegExp(cur.w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
       if(d[0])cur.def=(d[0].p?d[0].p+': ':'')+d[0].d.replace(re,'___');if(ex)cur.sent=ex.e;save();
@@ -391,7 +420,7 @@ $('#defList').onclick=async()=>{if(S.words.length&&!await ask('Load the default 
 /* ---------- capabilities (light up when available) ---------- */
 (async()=>{if(!window.claude||!claude.use)return;
   claude.use('sample').then(s=>{sample=s}).catch(()=>{});
-  claude.use('tts').then(t=>{tts=t}).catch(()=>{});
+  claude.use('tts').then(t=>{tts=t;fillVoices()}).catch(()=>{});
   claude.use('dictation').then(d=>{if(!d)return;dict.d=d;$('#mic').hidden=false;$('#micHint').hidden=false;
     d.onState(({state})=>micState(state==='listening'));
     d.onPartial(({text})=>{$('#ans').value=dict.base+letters(text)});
