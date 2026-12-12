@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spelling bee practice</title>
-<meta name="claude:search" content="A spelling bee practice app. Upload a photo of a word list, check the words, then the app reads words aloud one at a time and the speller types or says the spelling. It tracks how each word is going and asks well-known words less often. Honey-yellow, honeycomb look, like a flashcard or spaced-repetition trainer.">
+<meta name="claude:search" content="A spelling bee practice app. Upload a CSV word list or type the words, then the app reads words aloud one at a time and the speller types or says the spelling. It tracks how each word is going and asks well-known words less often. Honey-yellow, honeycomb look, like a flashcard or spaced-repetition trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -75,8 +75,6 @@ main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
 .drop{border:3px dashed var(--honeyd);border-radius:18px;padding:26px;text-align:center;background:light-dark(#fff6da,#2b200a)}
 .drop.over{background:var(--honey)}
 textarea{width:100%;min-height:320px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:12px;font-size:17px;line-height:1.6}
-.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.thumbs img{height:70px;border-radius:8px;border:2px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:4px 12px;border-radius:999px;background:var(--bg);border:2px solid var(--line);font-weight:700}
 /* stats */
@@ -119,7 +117,7 @@ dialog::backdrop{background:#0008}
 <section id="v-practice">
 <div id="noWords" class="card empty" hidden>
 <h2>No words yet</h2>
-<p class="mute">Add a photo of the spelling list, or type the words in, and practice starts here.</p>
+<p class="mute">Upload a CSV of the spelling list, or type the words in, and practice starts here.</p>
 <button class="hon" id="goWords">Add words</button>
 </div>
 <div id="stage" class="stage" hidden>
@@ -162,20 +160,23 @@ dialog::backdrop{background:#0008}
 <section id="v-words" hidden>
 <div class="two">
 <div class="card">
-<h2 style="font-size:28px;margin-bottom:10px">1. Read words from a photo</h2>
+<h2 style="font-size:28px;margin-bottom:10px">1. Upload the word list</h2>
 <div class="drop" id="drop">
-<p style="margin:0 0 12px;font-weight:700">Drop photos of the spelling list here</p>
-<label class="row" style="justify-content:center"><input type="file" id="file" accept="image/*" multiple hidden><button class="hon" type="button" id="pick">Choose photos</button></label>
-<p class="mute small" id="ocrNote" style="margin:12px 0 0">The words land in the box on the right so you can fix anything before saving.</p>
+<p style="margin:0 0 12px;font-weight:700">Drop a CSV file here</p>
+<label class="row" style="justify-content:center"><input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" hidden><button class="hon" type="button" id="pick">Choose CSV file</button></label>
+<p class="mute small" style="margin:12px 0 0">One word per row, in the first column. A header row like "word" is fine. Uploading replaces the saved list, and words already on it keep their stats.</p>
 </div>
-<div class="thumbs" id="thumbs"></div>
-<p id="ocrStatus" class="small" style="font-weight:700"></p>
+<p id="csvStatus" class="small" style="font-weight:700"></p>
+<details style="margin-top:6px"><summary style="font-weight:800;cursor:pointer">What the file should look like</summary><pre style="background:var(--bg);border-radius:12px;padding:12px;margin-top:8px">word
+necessary
+rhythm
+bouquet</pre><p class="small mute">Make it in Excel or Google Sheets and save it as CSV, or write one word per line in any text editor.</p></details>
 <h3 style="margin-top:20px;font-size:20px">Saved words <span class="mute" id="savedCount"></span></h3>
 <div class="chips" id="saved" style="margin-top:10px"></div>
 </div>
 <div class="card">
-<h2 style="font-size:28px;margin-bottom:10px">2. Check and save</h2>
-<p class="mute small" style="margin:0 0 10px">One word per line. Fix any misreads, then save. Existing words keep their stats.</p>
+<h2 style="font-size:28px;margin-bottom:10px">2. Or type the words</h2>
+<p class="mute small" style="margin:0 0 10px">One word per line, then save. Words already on the list keep their stats.</p>
 <textarea id="list" aria-label="Word list, one per line" placeholder="necessary&#10;rhythm&#10;bouquet"></textarea>
 <p class="small mute" id="listCount"></p>
 <div class="row">
@@ -341,42 +342,26 @@ function apply(replace){const ws=parseList($('#list').value).slice(0,LIMIT);if(!
   else{for(const w of ws)if(!old.has(w))S.words.push(mk(w));S.words=S.words.slice(0,LIMIT)}
   cur=null;save();renderWords();toast(`Saved ${S.words.length} words.`)}
 $('#save').onclick=()=>apply(true);$('#addOnly').onclick=()=>apply(false);
-$('#wipe').onclick=async()=>{if(!S.words.length){toast('There are no saved words.');return}if(!await ask('Remove all words?',`This deletes all ${S.words.length} saved words and their stats. Copy a backup first if you might want them back.`))return;S.words=[];cur=null;prev=null;save();$('#list').value='';$('#thumbs').innerHTML='';$('#ocrStatus').textContent='';renderWords();toast('All words removed.')};
+$('#wipe').onclick=async()=>{if(!S.words.length){toast('There are no saved words.');return}if(!await ask('Remove all words?',`This deletes all ${S.words.length} saved words and their stats. Copy a backup first if you might want them back.`))return;S.words=[];cur=null;prev=null;save();$('#list').value='';$('#csvStatus').textContent='';renderWords();toast('All words removed.')};
 $('#clearBox').onclick=()=>{$('#list').value='';countList()};
 $('#copyB').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied. Paste it into a note to keep it.')}catch(e){toast('Copy was blocked by the browser.')}};
 $('#loadB').onclick=async()=>{const t=await ask('Restore from backup','Paste a backup you copied earlier. It replaces the current words and stats.',true);if(!t)return;
   try{const p=JSON.parse(t);if(!Array.isArray(p.words))throw 0;S={v:1,words:p.words.filter(x=>x&&typeof x.w==='string').map(x=>({...mk(String(x.w)),...x,hist:Array.isArray(x.hist)?x.hist:[]})),updated:0};cur=null;save();$('#list').value='';renderWords();toast('Backup restored.')}catch(e){toast('That does not look like a backup.')}};
 $('#resetS').onclick=async()=>{if(!await ask('Reset all stats?','Words stay. Every word goes back to new.'))return;S.words=S.words.map(x=>mk(x.w));cur=null;save();toast('Stats reset.')};
 
-/* photos -> words */
+/* csv -> words */
 const drop=$('#drop');$('#pick').onclick=()=>$('#file').click();
-$('#file').onchange=e=>readPhotos([...e.target.files]);
+$('#file').onchange=e=>{readCsv(e.target.files[0]);e.target.value=''};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
-drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');readPhotos([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')))};
-function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,1800/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.9);URL.revokeObjectURL(u)};img.onerror=rej;img.src=u})}
-async function readPhotos(files){if(!files.length)return;const st=$('#ocrStatus');
-  $('#thumbs').innerHTML='';for(const f of files){const i=document.createElement('img');i.alt='Uploaded list';i.src=URL.createObjectURL(f);$('#thumbs').append(i)}
-  if(!sample){await ocrLocal(files,st);return}
-  let all=[];
-  for(let k=0;k<files.length;k++){st.textContent=`Reading photo ${k+1} of ${files.length}…`;
-    try{const b=await shrink(files[k]);
-      const r=await sample('This photo shows a spelling list for a child\'s spelling bee. List every spelling word in it, in order, exactly as spelled on the page. Skip headings, numbers, dates, names and instructions. Reply with only a JSON array of lowercase strings.',{images:[b],modelTier:'default'});
-      const m=(r.text||'').match(/\[[\s\S]*\]/);const arr=m?JSON.parse(m[0]):[];all.push(...arr.filter(x=>typeof x==='string'))}
-    catch(e){st.textContent=e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':`Could not read photo ${k+1}.`;if(e&&e.code==='not_granted')return}}
-  if(!all.length){if(!/Could not|Too many/.test(st.textContent))st.textContent='No words found. Try a sharper, closer photo.';return}
-  const merged=parseList([$('#list').value,...all].join('\n'));$('#list').value=merged.join('\n');countList();
-  st.textContent=`Found ${all.length} words. Check the box on the right, then press Save list.`;$('#file').value=''}
-
-let tessP=null;
-function loadTess(){return tessP||(tessP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>{tessP=null;rej()};document.head.append(sc)}))}
-async function ocrLocal(files,st){let all=[];
-  try{st.textContent='Loading the text reader (first time takes a few seconds)…';const T=await loadTess();
-    for(let k=0;k<files.length;k++){const r=await T.recognize(files[k],'eng',{logger:m=>{if(m.status==='recognizing text')st.textContent=`Reading photo ${k+1} of ${files.length}… ${Math.round(m.progress*100)}%`}});
-      for(const t of (r.data.text||'').split(/\n+/).filter(l=>!/\b(spelling|list|week|name|date|test|words)\b/i.test(l)).join(' ').split(/\s+/)){const w=t.replace(/^\d+[.)]?/,'').replace(/[^A-Za-z'\-]/g,'').toLowerCase();if(w.length>1)all.push(w)}}}
-  catch(e){st.textContent='Could not read the photo here. You can type or paste the words in the box.';return}
-  if(!all.length){st.textContent='No words found. Try a sharper, closer photo.';return}
-  const merged=parseList([$('#list').value,...all].join('\n'));$('#list').value=merged.join('\n');countList();
-  st.textContent=`Found ${all.length} words. This reader can misread letters, so check the box on the right, then press Save list.`;$('#file').value=''}
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');readCsv(e.dataTransfer.files[0])};
+function firstCells(txt){const out=[];for(const raw of txt.replace(/^﻿/,'').split(/\r?\n/)){let l=raw.trim();if(!l)continue;
+  let c=l[0]==='"'?(l.match(/^"((?:[^"]|"")*)"/)||[,''])[1].replace(/""/g,'"'):l.split(/[,;\t]/)[0];c=c.trim();if(c)out.push(c)}
+  if(out.length&&/^(words?|spellings?|spelling words?|list)$/i.test(out[0]))out.shift();return out}
+async function readCsv(f){const st=$('#csvStatus');if(!f)return;
+  let txt='';try{txt=await f.text()}catch(e){st.textContent='Could not open that file.';return}
+  const ws=parseList(firstCells(txt).join('\n'));if(!ws.length){st.textContent='No words found. Put one word per row in the first column.';return}
+  $('#list').value=ws.join('\n');apply(true);
+  st.textContent=`Loaded ${Math.min(ws.length,LIMIT)} words from ${f.name}.${ws.length>LIMIT?` Only the first ${LIMIT} were kept.`:''} Practice is ready.`}
 
 /* ---------- stats ---------- */
 let sortK='box',sortD=1;
