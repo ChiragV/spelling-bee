@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelling bee practice</title>
+<meta name="claude:search" content="A spelling bee practice app. Upload a photo of a word list, check the words, then the app reads words aloud one at a time and the speller types or says the spelling. It tracks how each word is going and asks well-known words less often. Honey-yellow, honeycomb look, like a flashcard or spaced-repetition trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#1c1406);--ink:light-dark(#2a1d05,#fbefd2);--mute:light-dark(#6e5a33,#c9b68c);
+--honey:light-dark(#f7b801,#e0a400);--honeyd:light-dark(#d99a00,#b58400);--card:light-dark(#ffffff,#2a1f0b);
+--line:light-dark(#efdfb8,#4a3a18);--good:light-dark(#1d7a46,#5fd394);--bad:light-dark(#c2361f,#ff8a73);
+--goodbg:light-dark(#e3f6ea,#123522);--badbg:light-dark(#fde6e1,#3d1810);--acc:light-dark(#2a1d05,#fbefd2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;background:var(--card);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--honeyd);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.hon{background:var(--honey);color:#2a1d05;border-color:var(--honeyd)}
+button:disabled{opacity:.45;cursor:default}
+header{background:var(--honey);color:#2a1d05;position:relative;overflow:hidden}
+header .in{max-width:1100px;margin:0 auto;padding:22px 16px 0;position:relative;z-index:1}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:6px 0 14px;font-weight:700;max-width:60ch}
+.comb{position:absolute;right:-30px;top:-20px;width:340px;height:220px;opacity:.28;pointer-events:none}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:#2a1d05;text-decoration:none;font-weight:800;padding:10px 18px;border-radius:14px 14px 0 0;min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+[hidden]{display:none!important}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+/* practice */
+.stage{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.big{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:30px 22px}
+.hex{width:150px;height:150px;display:grid;place-items:center;background:var(--honey);color:#2a1d05;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);border:0;border-radius:0;transition:transform .15s}
+.hex:hover{transform:scale(1.04)}
+.hex svg{width:62px;height:62px}
+.hex.speaking{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.hex,.hex.speaking{animation:none;transition:none}}
+#ans{width:100%;max-width:520px;font-size:30px;font-family:Fredoka,sans-serif;letter-spacing:.06em;text-align:center;padding:14px;border-radius:16px;border:3px solid var(--line);background:var(--bg)}
+#ans:focus{border-color:var(--honeyd)}
+.mic{width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.mic svg{width:24px;height:24px}
+.fb{width:100%;border-radius:16px;padding:16px;font-weight:700}
+.fb.ok{background:var(--goodbg);color:var(--good)}
+.fb.no{background:var(--badbg);color:var(--bad)}
+.spell{font-family:Fredoka,sans-serif;font-size:32px;letter-spacing:.12em;color:var(--ink);word-break:break-all}
+.spell .x{background:var(--bad);color:#fff;border-radius:6px;padding:0 2px}
+.clue{width:100%;text-align:start;background:var(--bg);border-radius:14px;padding:12px 14px;border:2px dashed var(--line)}
+.side h3{font-size:22px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--bg);border-radius:16px;padding:12px}
+.kpi b{display:block;font-family:Fredoka,sans-serif;font-size:34px;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mute);font-weight:700}
+.bars{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--honey)}
+.bar .t{background:var(--line);border-radius:7px}
+.empty{text-align:center;padding:40px 20px}
+.empty h2{font-size:32px;margin-bottom:8px}
+/* words */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.drop{border:3px dashed var(--honeyd);border-radius:18px;padding:26px;text-align:center;background:light-dark(#fff6da,#2b200a)}
+.drop.over{background:var(--honey)}
+textarea{width:100%;min-height:320px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:12px;font-size:17px;line-height:1.6}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.thumbs img{height:70px;border-radius:8px;border:2px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 12px;border-radius:999px;background:var(--bg);border:2px solid var(--line);font-weight:700}
+/* stats */
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line)}
+th button{background:none;border:0;padding:0;min-height:0;font-weight:800;color:var(--mute)}
+td.w{font-weight:800;font-family:Fredoka,sans-serif;font-size:18px}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dots .g{background:var(--good)}.dots .r{background:var(--bad)}
+.lvl{display:inline-flex;gap:2px}.lvl i{width:12px;height:12px;background:var(--line);clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}.lvl i.f{background:var(--honey)}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1}
+dialog{border:0;border-radius:20px;padding:22px;background:var(--card);color:var(--ink);max-width:min(520px,92vw)}
+dialog::backdrop{background:#0008}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<svg class="comb" viewBox="0 0 340 220" aria-hidden="true"><g fill="none" stroke="#2a1d05" stroke-width="5">
+<path d="M60 40l30-17 30 17v34l-30 17-30-17z"/><path d="M120 40l30-17 30 17v34l-30 17-30-17z"/><path d="M180 40l30-17 30 17v34l-30 17-30-17z"/><path d="M240 40l30-17 30 17v34l-30 17-30-17z"/>
+<path d="M90 91l30-17 30 17v34l-30 17-30-17z"/><path d="M150 91l30-17 30 17v34l-30 17-30-17z" fill="#2a1d05"/><path d="M210 91l30-17 30 17v34l-30 17-30-17z"/><path d="M270 91l30-17 30 17v34l-30 17-30-17z"/>
+<path d="M120 142l30-17 30 17v34l-30 17-30-17z"/><path d="M180 142l30-17 30 17v34l-30 17-30-17z"/><path d="M240 142l30-17 30 17v34l-30 17-30-17z"/></g></svg>
+<div class="in">
+<h1>Spelling bee practice</h1>
+<p>Listen to the word, spell it, and watch the hard ones turn into easy ones.</p>
+<nav>
+<a href="#practice" data-v="practice">Practice</a>
+<a href="#words" data-v="words">Word list</a>
+<a href="#stats" data-v="stats">Stats</a>
+</nav>
+</div>
+</header>
+
+<main>
+<!-- PRACTICE -->
+<section id="v-practice">
+<div id="noWords" class="card empty" hidden>
+<h2>No words yet</h2>
+<p class="mute">Add a photo of the spelling list, or type the words in, and practice starts here.</p>
+<button class="hon" id="goWords">Add words</button>
+</div>
+<div id="stage" class="stage" hidden>
+<div class="card big">
+<p class="mute small" id="roundInfo" style="margin:0"></p>
+<button class="hex" id="hear" aria-label="Hear the word"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+<div class="row" style="justify-content:center">
+<button id="slow">Say it slowly</button>
+<button id="sent">Use in a sentence</button>
+<button id="defn">Definition</button>
+</div>
+<div id="clue" class="clue" hidden></div>
+<form id="f" class="row" style="justify-content:center;width:100%" autocomplete="off">
+<input id="ans" aria-label="Your spelling" placeholder="type the spelling" autocapitalize="off" autocorrect="off" spellcheck="false">
+<button type="button" class="mic" id="mic" hidden aria-label="Spell it out loud"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button>
+</form>
+<p id="micHint" class="mute small" hidden style="margin:0">Tap the mic, say the letters one at a time, then check the box before you press Check.</p>
+<div class="row" style="justify-content:center">
+<button class="pri" id="check" form="f" type="submit">Check</button>
+<button id="skip">Skip</button>
+<button class="hon" id="next" hidden>Next word</button>
+</div>
+<div id="fb" class="fb" hidden></div>
+</div>
+<aside class="card side">
+<h3>This session</h3>
+<div class="kpis">
+<div class="kpi"><b id="sRight">0</b><span>correct</span></div>
+<div class="kpi"><b id="sTotal">0</b><span>tried</span></div>
+<div class="kpi"><b id="sStreak">0</b><span>in a row</span></div>
+<div class="kpi"><b id="sMast">0</b><span>words mastered</span></div>
+</div>
+<div class="bars" id="levels"></div>
+<p class="mute small" style="margin:14px 0 0">Words climb a level each time they're spelled right and drop to the bottom when missed. Higher levels come up less often.</p>
+</aside>
+</div>
+</section>
+
+<!-- WORDS -->
+<section id="v-words" hidden>
+<div class="two">
+<div class="card">
+<h2 style="font-size:28px;margin-bottom:10px">1. Read words from a photo</h2>
+<div class="drop" id="drop">
+<p style="margin:0 0 12px;font-weight:700">Drop photos of the spelling list here</p>
+<label class="row" style="justify-content:center"><input type="file" id="file" accept="image/*" multiple hidden><button class="hon" type="button" id="pick">Choose photos</button></label>
+<p class="mute small" id="ocrNote" style="margin:12px 0 0">The words land in the box on the right so you can fix anything before saving.</p>
+</div>
+<div class="thumbs" id="thumbs"></div>
+<p id="ocrStatus" class="small" style="font-weight:700"></p>
+<h3 style="margin-top:20px;font-size:20px">Saved words <span class="mute" id="savedCount"></span></h3>
+<div class="chips" id="saved" style="margin-top:10px"></div>
+</div>
+<div class="card">
+<h2 style="font-size:28px;margin-bottom:10px">2. Check and save</h2>
+<p class="mute small" style="margin:0 0 10px">One word per line. Fix any misreads, then save. Existing words keep their stats.</p>
+<textarea id="list" aria-label="Word list, one per line" placeholder="necessary&#10;rhythm&#10;bouquet"></textarea>
+<p class="small mute" id="listCount"></p>
+<div class="row">
+<button class="pri" id="save">Save list</button>
+<button id="addOnly">Add to saved words</button>
+<button id="clearBox">Clear box</button>
+<button id="wipe">Remove all words</button>
+</div>
+<details style="margin-top:18px">
+<summary style="font-weight:800;cursor:pointer">Backup and reset</summary>
+<p class="small mute">Copy a backup of the words and stats, or paste one back in.</p>
+<div class="row"><button id="copyB">Copy backup</button><button id="loadB">Restore from backup</button><button id="resetS">Reset all stats</button></div>
+</details>
+</div>
+</div>
+</section>
+
+<!-- STATS -->
+<section id="v-stats" hidden>
+<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:20px" id="tot"></div>
+<div class="card">
+<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="font-size:28px">Every word</h2><span class="mute small">Tap a heading to sort</span></div>
+<div class="scroll"><table class="stack" id="tbl"><thead><tr>
+<th><button data-s="w">Word</button></th><th><button data-s="box">Level</button></th><th><button data-s="acc">Right</button></th><th><button data-s="seen">Tries</button></th><th>Last 8</th><th><button data-s="last">Last asked</button></th>
+</tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+</main>
+
+<dialog id="dlg"><form method="dialog"><h3 id="dT" style="font-size:24px;margin-bottom:10px"></h3><p id="dP" class="mute"></p><textarea id="dIn" hidden style="min-height:140px"></textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button value="no">Cancel</button><button value="ok" class="pri" id="dOk">OK</button></div></form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='spellbee.v1', MAXB=5, LIMIT=100;
+const LVL=['New / missed','Learning','Getting there','Good','Strong','Mastered'];
+
+/* ---------- state ---------- */
+let S={v:1,words:[],updated:0};
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&Array.isArray(p.words))S=p}}catch(e){}
+const mk=w=>({w,box:0,seen:0,right:0,wrong:0,hist:[],last:0});
+let db=null,docRef=null,saveT=null,writing=false,pending=false;
+function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  clearTimeout(saveT);saveT=setTimeout(push,1500)}
+async function push(){if(!docRef)return;if(writing){pending=true;return}writing=true;
+  try{await docRef.set(JSON.parse(JSON.stringify(S)))}catch(e){}writing=false;if(pending){pending=false;push()}}
+
+/* ---------- helpers ---------- */
+const norm=s=>String(s).normalize('NFC').replace(/[’‘`]/g,"'").trim().toLowerCase();
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600)}
+function ask(title,text,withInput){return new Promise(res=>{const d=$('#dlg');$('#dT').textContent=title;$('#dP').textContent=text;const i=$('#dIn');i.hidden=!withInput;i.value='';
+  d.onclose=()=>res(d.returnValue==='ok'?(withInput?i.value:true):null);d.returnValue='';d.showModal()})}
+function parseList(txt){const seen=new Set(),out=[];for(let l of txt.split(/[\n,;]+/)){l=l.replace(/^\s*\d+[.)]?\s*/,'').replace(/[^\p{L}'\- ]/gu,'').trim().toLowerCase();if(l&&!seen.has(l)){seen.add(l);out.push(l)}}return out}
+const ago=t=>{if(!t)return'never';const m=(Date.now()-t)/6e4;if(m<1)return'just now';if(m<60)return Math.round(m)+' min ago';const h=m/60;if(h<24)return Math.round(h)+' h ago';return Math.round(h/24)+' d ago'};
+
+/* ---------- routing ---------- */
+const views=['practice','words','stats'];
+function route(){let v=location.hash.slice(1);if(!views.includes(v))v=S.words.length?'practice':'words';
+  for(const x of views){$('#v-'+x).hidden=x!==v;const a=document.querySelector(`nav a[data-v=${x}]`);if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+  if(v==='practice')showPractice();if(v==='words')renderWords();if(v==='stats')renderStats()}
+addEventListener('hashchange',route);
+$('#goWords').onclick=()=>{location.hash='words'};
+
+/* ---------- speech out ---------- */
+let tts=null;const synth=window.speechSynthesis;let voice=null;
+function pickVoice(){if(!synth)return;const vs=synth.getVoices().filter(v=>/^en/i.test(v.lang));voice=vs.find(v=>/en-US/i.test(v.lang)&&/natural|google|samantha|aria|jenny/i.test(v.name))||vs.find(v=>/en-US/i.test(v.lang))||vs[0]||null}
+if(synth){pickVoice();synth.onvoiceschanged=pickVoice}
+function speak(text,rate=0.9){const h=$('#hear');h.classList.add('speaking');const done=()=>h.classList.remove('speaking');
+  if(synth&&voice){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;u.rate=rate;u.onend=u.onerror=done;synth.speak(u);return}catch(e){}}
+  if(tts){tts.speak(text,{rate:Math.max(.7,rate),language:'en'}).catch(()=>{}).finally(done);return}
+  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=rate;u.onend=u.onerror=done;synth.speak(u);return}catch(e){}}
+  done();toast('This browser cannot speak. The word is: '+text)}
+
+/* ---------- picking ---------- */
+let cur=null,prev=null,answered=false;const sess={right:0,total:0,streak:0};
+function weight(x){let w=[16,8,4,2,1,.4][Math.min(x.box,MAXB)];if(!x.seen)w=10;if(x.hist.length&&x.hist[x.hist.length-1]===0)w*=1.6;
+  const days=(Date.now()-(x.last||0))/864e5;w*=1+Math.min(days,7)/7;return w}
+function pick(){const pool=S.words.filter(x=>x!==prev||S.words.length===1);let sum=0;const ws=pool.map(x=>sum+=weight(x));const r=Math.random()*sum;return pool[ws.findIndex(c=>c>=r)]||pool[0]}
+
+function showPractice(){const has=S.words.length>0;$('#noWords').hidden=has;$('#stage').hidden=!has;if(!has)return;if(!cur)nextWord(false);renderSide()}
+function nextWord(say=true){prev=cur;cur=pick();answered=false;$('#ans').value='';$('#ans').disabled=false;$('#fb').hidden=true;$('#clue').hidden=true;
+  $('#next').hidden=true;$('#check').hidden=false;$('#skip').hidden=false;$('#roundInfo').textContent=cur.seen?LVL[Math.min(cur.box,MAXB)]:'A new word';
+  if(say)speak(cur.w);$('#ans').focus()}
+$('#hear').onclick=()=>{cur&&speak(cur.w);$('#ans').focus()};
+$('#slow').onclick=()=>{cur&&speak(cur.w,0.55);$('#ans').focus()};
+$('#skip').onclick=()=>nextWord();
+$('#next').onclick=()=>nextWord();
+
+function diff(typed,word){/* mark letters of the correct word that the speller missed or swapped */
+  const a=typed,b=word,n=a.length,m=b.length,D=Array.from({length:n+1},()=>Array(m+1).fill(0));
+  for(let i=0;i<=n;i++)D[i][0]=i;for(let j=0;j<=m;j++)D[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  const bad=new Set();let i=n,j=m;while(i>0||j>0){if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(a[i-1]===b[j-1]?0:1)){if(a[i-1]!==b[j-1])bad.add(j-1);i--;j--}else if(j>0&&D[i][j]===D[i][j-1]+1){bad.add(j-1);j--}else{if(j<m)bad.add(j);else if(m)bad.add(m-1);i--}}
+  return [...b].map((c,k)=>bad.has(k)?`<span class="x">${esc(c)}</span>`:esc(c)).join('')}
+
+$('#f').onsubmit=e=>{e.preventDefault();if(answered){nextWord();return}
+  const typed=norm($('#ans').value).replace(/\s+/g,'');if(!typed){$('#ans').focus();return}
+  if(dict.on)dict.stop();
+  answered=true;const ok=typed===norm(cur.w).replace(/\s+/g,'');const fb=$('#fb');
+  cur.seen++;cur.last=Date.now();cur.hist=[...cur.hist,ok?1:0].slice(-8);
+  if(ok){cur.right++;cur.box=Math.min(MAXB,cur.box+1);sess.right++;sess.streak++}else{cur.wrong++;cur.box=0;sess.streak=0}
+  sess.total++;save();
+  fb.hidden=false;fb.className='fb '+(ok?'ok':'no');
+  fb.innerHTML=ok?`Correct! <div class="spell">${esc(cur.w)}</div>${sess.streak>2?`<div>${sess.streak} in a row.</div>`:''}`
+    :`Not quite. You wrote <b>${esc(typed)}</b>. It's spelled:<div class="spell">${diff(typed,norm(cur.w))}</div><div class="small">Highlighted letters are the ones to watch. This word will come back soon.</div>`;
+  if(!ok)speak(cur.w+'. '+[...cur.w].join(', '),0.8);
+  $('#ans').disabled=true;$('#check').hidden=true;$('#skip').hidden=true;$('#next').hidden=false;$('#next').focus();renderSide()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&answered&&!$('#v-practice').hidden&&document.activeElement!==$('#next')&&!$('#dlg').open){e.preventDefault();nextWord()}});
+
+function renderSide(){$('#sRight').textContent=sess.right;$('#sTotal').textContent=sess.total;$('#sStreak').textContent=sess.streak;
+  $('#sMast').textContent=S.words.filter(x=>x.box>=MAXB).length;
+  const c=Array(MAXB+1).fill(0);for(const x of S.words)c[Math.min(x.box,MAXB)]++;const mx=Math.max(1,...c);
+  $('#levels').innerHTML=c.map((n,i)=>`<div class="bar"><span>${LVL[i]}</span><span class="t"><i style="width:${n/mx*100}%"></i></span><span>${n}</span></div>`).join('')}
+
+/* ---------- clues via Claude ---------- */
+let sample=null;
+async function clue(kind){if(!cur)return;const box=$('#clue');const key=kind==='s'?'sent':'def';
+  const say=t=>{box.hidden=false;box.textContent=t;speak(t,0.9)};
+  if(cur[key]){say(cur[key]);return}
+  if(!sample){box.hidden=false;box.textContent='Looking it up…';
+    try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(cur.w));if(!r.ok)throw 0;const j=await r.json();
+      const ms=j.flatMap(e=>e.meanings||[]);const d=ms.flatMap(m=>(m.definitions||[]).map(x=>({p:m.partOfSpeech,d:x.definition,e:x.example})));
+      const ex=d.find(x=>x.e);const re=new RegExp(cur.w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+      if(d[0])cur.def=(d[0].p?d[0].p+': ':'')+d[0].d.replace(re,'___');if(ex)cur.sent=ex.e;save();
+      if(cur[key])say(cur[key]);else box.textContent=kind==='s'?'No example sentence found for this word.':'No definition found for this word.'}
+    catch(e){box.textContent='Could not look that word up.'}
+    return}
+  box.hidden=false;box.textContent='Thinking…';
+  const p=kind==='s'?`Write one short, simple sentence for a child (age 8 to 11) that uses the word "${cur.w}" naturally. Reply with only the sentence.`
+    :`Give a short, child-friendly dictionary definition (age 8 to 11) of the word "${cur.w}", starting with its part of speech, like "noun: ...". Do not use the word itself or any form of it. Reply with only the definition.`;
+  try{const r=await sample(p,{modelTier:'quick'});const t=(r.text||'').trim();if(!t)throw 0;cur[key]=t;save();if(box.textContent==='Thinking…')say(t)}
+  catch(e){box.textContent=e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Could not get that right now.'}}
+$('#sent').onclick=()=>clue('s');$('#defn').onclick=()=>clue('d');
+
+/* ---------- dictation ---------- */
+const dict={on:false,d:null,sr:null,base:'',stop(){if(this.d)this.d.stop().catch(()=>{});else if(this.sr)try{this.sr.stop()}catch(e){}}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function micState(on){dict.on=on;$('#mic').classList.toggle('on',on);$('#mic').setAttribute('aria-label',on?'Stop listening':'Spell it out loud')}
+if(SR&&!window.claude){const r=new SR();r.lang='en-US';r.continuous=true;r.interimResults=true;dict.sr=r;
+  r.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=' '+t;else part+=' '+t}
+    if(fin)dict.base+=letters(fin);$('#ans').value=dict.base+letters(part)};
+  r.onstart=()=>micState(true);r.onend=()=>micState(false);r.onerror=e=>{micState(false);if(e.error==='not-allowed'){toast('Microphone blocked. Typing works.')}};
+  $('#mic').hidden=false;$('#micHint').hidden=false}
+const LN={a:'a ay eh',b:'b be bee',c:'c see sea cee si',d:'d dee',e:'e',f:'f ef eff',g:'g gee ji jee',h:'h aitch age each',i:'i eye aye',j:'j jay',k:'k kay',l:'l el ell',m:'m em',n:'n en',o:'o oh owe',p:'p pee pea',q:'q queue cue',r:'r are ar',s:'s es ess',t:'t tee tea ti',u:'u you yu',v:'v vee',w:'w',x:'x ex',y:'y why',z:'z zee zed'};
+const L2={};for(const[k,v]of Object.entries(LN))for(const n of v.split(' '))L2[n]=k;
+function letters(t){t=t.toLowerCase().replace(/double\s*(u|you)/g,' w ').replace(/\b(capital|letter|the)\b/g,' ');
+  return t.split(/[\s,.\-]+/).filter(Boolean).map(x=>L2[x]??x).join('')}
+$('#mic').onclick=()=>{const d=dict.d;if(dict.on){dict.stop();return}
+  if(!d&&dict.sr){dict.base=$('#ans').value;try{dict.sr.start()}catch(e){}return}if(!d)return;
+  dict.base=$('#ans').value;d.start().catch(e=>{if(e&&e.code==='not_granted'){$('#mic').hidden=true;$('#micHint').hidden=true}toast('Microphone not available. Typing works.')})};
+
+/* ---------- word list ---------- */
+function renderWords(){$('#savedCount').textContent=`(${S.words.length})`;
+  $('#saved').innerHTML=S.words.length?S.words.map(x=>`<span class="chip">${esc(x.w)}</span>`).join(''):'<span class="mute small">None yet.</span>';
+  if(!$('#list').value&&S.words.length)$('#list').value=S.words.map(x=>x.w).join('\n');countList()}
+function countList(){const n=parseList($('#list').value).length;$('#listCount').textContent=n?`${n} word${n>1?'s':''} in the box${n>LIMIT?` (only the first ${LIMIT} will be kept)`:''}.`:''}
+$('#list').oninput=countList;
+function apply(replace){const ws=parseList($('#list').value).slice(0,LIMIT);if(!ws.length){toast('The box is empty.');return}
+  const old=new Map(S.words.map(x=>[norm(x.w),x]));
+  if(replace)S.words=ws.map(w=>old.get(w)||mk(w));
+  else{for(const w of ws)if(!old.has(w))S.words.push(mk(w));S.words=S.words.slice(0,LIMIT)}
+  cur=null;save();renderWords();toast(`Saved ${S.words.length} words.`)}
+$('#save').onclick=()=>apply(true);$('#addOnly').onclick=()=>apply(false);
+$('#wipe').onclick=async()=>{if(!S.words.length){toast('There are no saved words.');return}if(!await ask('Remove all words?',`This deletes all ${S.words.length} saved words and their stats. Copy a backup first if you might want them back.`))return;S.words=[];cur=null;prev=null;save();$('#list').value='';$('#thumbs').innerHTML='';$('#ocrStatus').textContent='';renderWords();toast('All words removed.')};
+$('#clearBox').onclick=()=>{$('#list').value='';countList()};
+$('#copyB').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied. Paste it into a note to keep it.')}catch(e){toast('Copy was blocked by the browser.')}};
+$('#loadB').onclick=async()=>{const t=await ask('Restore from backup','Paste a backup you copied earlier. It replaces the current words and stats.',true);if(!t)return;
+  try{const p=JSON.parse(t);if(!Array.isArray(p.words))throw 0;S={v:1,words:p.words.filter(x=>x&&typeof x.w==='string').map(x=>({...mk(String(x.w)),...x,hist:Array.isArray(x.hist)?x.hist:[]})),updated:0};cur=null;save();$('#list').value='';renderWords();toast('Backup restored.')}catch(e){toast('That does not look like a backup.')}};
+$('#resetS').onclick=async()=>{if(!await ask('Reset all stats?','Words stay. Every word goes back to new.'))return;S.words=S.words.map(x=>mk(x.w));cur=null;save();toast('Stats reset.')};
+
+/* photos -> words */
+const drop=$('#drop');$('#pick').onclick=()=>$('#file').click();
+$('#file').onchange=e=>readPhotos([...e.target.files]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');readPhotos([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')))};
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,1800/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.9);URL.revokeObjectURL(u)};img.onerror=rej;img.src=u})}
+async function readPhotos(files){if(!files.length)return;const st=$('#ocrStatus');
+  $('#thumbs').innerHTML='';for(const f of files){const i=document.createElement('img');i.alt='Uploaded list';i.src=URL.createObjectURL(f);$('#thumbs').append(i)}
+  if(!sample){await ocrLocal(files,st);return}
+  let all=[];
+  for(let k=0;k<files.length;k++){st.textContent=`Reading photo ${k+1} of ${files.length}…`;
+    try{const b=await shrink(files[k]);
+      const r=await sample('This photo shows a spelling list for a child\'s spelling bee. List every spelling word in it, in order, exactly as spelled on the page. Skip headings, numbers, dates, names and instructions. Reply with only a JSON array of lowercase strings.',{images:[b],modelTier:'default'});
+      const m=(r.text||'').match(/\[[\s\S]*\]/);const arr=m?JSON.parse(m[0]):[];all.push(...arr.filter(x=>typeof x==='string'))}
+    catch(e){st.textContent=e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':`Could not read photo ${k+1}.`;if(e&&e.code==='not_granted')return}}
+  if(!all.length){if(!/Could not|Too many/.test(st.textContent))st.textContent='No words found. Try a sharper, closer photo.';return}
+  const merged=parseList([$('#list').value,...all].join('\n'));$('#list').value=merged.join('\n');countList();
+  st.textContent=`Found ${all.length} words. Check the box on the right, then press Save list.`;$('#file').value=''}
+
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>{tessP=null;rej()};document.head.append(sc)}))}
+async function ocrLocal(files,st){let all=[];
+  try{st.textContent='Loading the text reader (first time takes a few seconds)…';const T=await loadTess();
+    for(let k=0;k<files.length;k++){const r=await T.recognize(files[k],'eng',{logger:m=>{if(m.status==='recognizing text')st.textContent=`Reading photo ${k+1} of ${files.length}… ${Math.round(m.progress*100)}%`}});
+      for(const t of (r.data.text||'').split(/\n+/).filter(l=>!/\b(spelling|list|week|name|date|test|words)\b/i.test(l)).join(' ').split(/\s+/)){const w=t.replace(/^\d+[.)]?/,'').replace(/[^A-Za-z'\-]/g,'').toLowerCase();if(w.length>1)all.push(w)}}}
+  catch(e){st.textContent='Could not read the photo here. You can type or paste the words in the box.';return}
+  if(!all.length){st.textContent='No words found. Try a sharper, closer photo.';return}
+  const merged=parseList([$('#list').value,...all].join('\n'));$('#list').value=merged.join('\n');countList();
+  st.textContent=`Found ${all.length} words. This reader can misread letters, so check the box on the right, then press Save list.`;$('#file').value=''}
+
+/* ---------- stats ---------- */
+let sortK='box',sortD=1;
+document.querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.s;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=1}renderStats()});
+function renderStats(){const W=S.words,seen=W.filter(x=>x.seen),tries=W.reduce((a,x)=>a+x.seen,0),right=W.reduce((a,x)=>a+x.right,0);
+  const tiles=[[W.length,'words on the list'],[W.filter(x=>x.box>=MAXB).length,'mastered'],[tries?Math.round(right/tries*100)+'%':'–','correct overall'],[W.length-seen.length,'not tried yet']];
+  $('#tot').innerHTML=tiles.map(([b,s])=>`<div class="kpi card"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  const acc=x=>x.seen?x.right/x.seen:-1;const val={w:x=>x.w,box:x=>x.box,acc,seen:x=>x.seen,last:x=>x.last};
+  const rows=[...W].sort((a,b)=>{const A=val[sortK](a),B=val[sortK](b);return (A>B?1:A<B?-1:0)*sortD});
+  $('#tbl tbody').innerHTML=rows.length?rows.map(x=>`<tr><td class="w">${esc(x.w)}</td><td><span class="lvl" title="${LVL[Math.min(x.box,MAXB)]}">${Array.from({length:MAXB},(_,i)=>`<i class="${i<x.box?'f':''}"></i>`).join('')}</span></td><td>${x.seen?Math.round(acc(x)*100)+'%':'–'}</td><td>${x.seen}</td><td><span class="dots">${x.hist.map(h=>`<i class="${h?'g':'r'}"></i>`).join('')}</span></td><td>${ago(x.last)}</td></tr>`).join('')
+    :'<tr><td colspan="6" class="mute">No words yet.</td></tr>'}
+
+route();
+
+/* ---------- capabilities (light up when available) ---------- */
+(async()=>{if(!window.claude||!claude.use)return;
+  claude.use('sample').then(s=>{sample=s}).catch(()=>{});
+  claude.use('tts').then(t=>{tts=t}).catch(()=>{});
+  claude.use('dictation').then(d=>{if(!d)return;dict.d=d;$('#mic').hidden=false;$('#micHint').hidden=false;
+    d.onState(({state})=>micState(state==='listening'));
+    d.onPartial(({text})=>{$('#ans').value=dict.base+letters(text)});
+    d.onFinal(({text})=>{dict.base+=letters(text);$('#ans').value=dict.base})}).catch(()=>{});
+  try{const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!d||!u)return;const id=await u.id();if(!id)return;
+    db=d;const ref=db.doc('data/users/'+id+'/spellbee');
+    const snap=await Promise.race([ref.get(),new Promise((_,r)=>setTimeout(()=>r(0),10000))]);
+    const remote=snap.exists?snap.data():null;
+    if(remote&&Array.isArray(remote.words)&&(remote.updated||0)>(S.updated||0)){S=JSON.parse(JSON.stringify(remote));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cur=null;route()}
+    docRef=ref;
+    if(S.words.length&&(!remote||(S.updated||0)>(remote.updated||0))&&!(snap.metadata&&snap.metadata.fromCache&&!snap.exists))push()}catch(e){}})();
+}
+</script>
+</body>
+</html>
